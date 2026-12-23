@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#031916">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self'; media-src 'self' blob:; connect-src 'self'; worker-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+<title>星光圣诞夜 · Merry Christmas</title>
+<link rel="icon" type="image/svg+xml" href="./assets/star.svg">
+<link rel="preload" href="./assets/vibes.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<svg aria-hidden="true" width="0" height="0" style="position:absolute"><defs>
+  <symbol id="note" viewBox="0 0 24 24"><path d="M9 17V5l11-2v12M9 9l11-2"/><ellipse cx="5.8" cy="18" rx="3.2" ry="2.6" transform="rotate(-18 5.8 18)"/><ellipse cx="16.8" cy="16" rx="3.2" ry="2.6" transform="rotate(-18 16.8 16)"/></symbol>
+  <symbol id="help" viewBox="0 0 24 24"><path d="M7.5 8a4.5 4.1 0 1 1 7.1 3.4c-1.8 1.1-2.6 1.6-2.6 3.2"/><circle cx="12" cy="19" r=".7" fill="currentColor"/></symbol>
+  <symbol id="pine" viewBox="0 0 24 24"><path d="M12 2 6.5 9h3l-5 5.4H8L3.5 20h17L16 14.4h3.5l-5-5.4h3Z"/><path d="M12 20v2"/></symbol>
+  <symbol id="orbit" viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="11.4" ry="4.4" transform="rotate(-35 12 12)"/><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M6 3v4M4 5h4M18 17v4m-2-2h4"/></symbol>
+  <symbol id="letter" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="15" rx="3"/><path d="m3 7 7 5.5q2 1.5 4 0L21 7M3 18l6-6m6 0 6 6"/></symbol>
+  <symbol id="touch" viewBox="0 0 24 24"><path d="M8 9a4.9 4.9 0 1 1 8.8-2.5M10.5 14V6a1.6 1.6 0 0 1 3.2 0v5l.7-.3c1.1-.6 2.1-.1 2.4.8 1.1-.8 2.6-.3 2.8 1 .9-.4 2 .5 2 1.8V16c-.2 2.1-1.6 4.8-3 5.8h-8L4.5 15c-1.1-1.3.5-3.1 2-2.4l4 2.5"/></symbol>
+  <symbol id="hand" viewBox="0 0 24 24"><path d="M7 13V5a1.5 1.5 0 0 1 3 0v6-8a1.55 1.55 0 0 1 3.1 0v8-7a1.55 1.55 0 0 1 3.1 0v8-5a1.5 1.5 0 0 1 3 0v8c0 5-2.4 7-6.5 7-3 0-5.1-1.1-7-4.1l-3.1-5.2c-1-1.6 1.2-3.3 2.5-1.9L7 13Z"/></symbol>
+  <symbol id="photo" viewBox="0 0 24 24"><path d="M12 3H6a3 3 0 0 0-3 3v12q0 3 3 3h12q3 0 3-3v-7M3.5 18l4.7-4.8a2 2 0 0 1 2.9 0l1.5 1.5 2.4-2.4q1.5-1.4 3 0l3 3M19 2v6m-3-3h6"/><circle cx="8.5" cy="8.5" r="1.4"/></symbol>
+  <symbol id="close" viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></symbol>
+  <symbol id="restore" viewBox="0 0 24 24"><path d="M4 5v6h6M4 11a8.4 8.4 0 1 1 2 7"/></symbol>
+  <symbol id="lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/></symbol>
+  <symbol id="left" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol>
+</defs></svg>
+<main id="app" data-scene="tree" data-input="touch">
+  <div id="world" role="group" aria-label="圣诞星空，可拖动、双指缩放，用左右键旋转、加减键缩放" tabindex="0">
+    <canvas id="webgl" aria-hidden="true"></canvas>
+    <div id="cards"></div>
+  </div>
+  <header>
+    <button class="round" id="music" aria-pressed="false" aria-label="播放音乐"><svg><use href="#note"/></svg></button>
+    <div id="mast"><h1 lang="en">Merry Christmas</h1><p class="flourish">愿你岁岁有星光</p></div>
+    <button id="guide" class="round" aria-label="玩法与隐私"><svg><use href="#help"/></svg></button>
+  </header>
+  <div id="bounds" aria-hidden="true"></div>
+  <section id="wish" hidden aria-live="polite">
+    <p class="flourish" lang="en">A WISH FOR YOU</p>
+    <h2>圣诞快乐</h2>
+    <p id="verse"></p>
+    <button class="light" id="nextWish"><svg><use href="#restore"/></svg>再许一愿</button>
+  </section>
+  <div id="preview" hidden>
+    <video muted playsinline autoplay disablepictureinpicture></video>
+    <span id="gestureState">寻找手掌</span>
+    <button class="round" id="stop" aria-label="关闭摄像头"><svg><use href="#close"/></svg></button>
+  </div>
+  <div id="footer">
+    <div id="hint"></div>
+    <nav aria-label="场景" id="modes">
+      <span id="selector"></span>
+      <button data-mode="tree" aria-pressed="true"><svg><use href="#pine"/></svg>圣诞树</button>
+      <button data-mode="galaxy" aria-pressed="false"><svg><use href="#orbit"/></svg>银河</button>
+      <button data-mode="greeting" aria-pressed="false"><svg><use href="#letter"/></svg>祝福</button>
+    </nav>
+    <div id="actions" role="group" aria-label="操作方式与照片">
+      <button id="touchMode" aria-pressed="true"><svg><use href="#touch"/></svg>触摸</button>
+      <button id="handMode" aria-pressed="false"><svg><use href="#hand"/></svg>手势</button>
+      <button id="photos"><svg><use href="#photo"/></svg>换照片</button>
+    </div>
+  </div>
+  <div id="toast" role="status"></div>
+  <section id="fallback" hidden><h2>星光暂时熄灭了</h2><p>请在启用 WebGL 2 的 Safari 或 Chrome 中打开。</p><button class="gold" id="reload">重新点亮</button></section>
+</main>
+<dialog id="panel" aria-labelledby="dialogTitle">
+  <div class="sheet">
+    <div class="head"><h2 id="dialogTitle"></h2><button class="round" id="dismiss" aria-label="关闭"><svg><use href="#close"/></svg></button></div>
+    <div id="photoPage" hidden>
+      <div id="large"><img alt=""><button id="prev" class="round" aria-label="上一张"><svg><use href="#left"/></svg></button><button id="next" class="round" aria-label="下一张"><svg><use href="#left"/></svg></button></div>
+      <div id="thumbs"></div>
+      <div class="privacy"><svg><use href="#lock"/></svg>照片仅在本页内存中使用，不上传。刷新即清除。</div>
+      <div class="buttons"><button id="resetImage" class="light">还原插画</button><button id="replace" class="gold"><svg><use href="#photo"/></svg>从本机选图</button></div>
+      <input type="file" id="localFile" accept="image/jpeg,image/png,image/webp,image/avif,image/heic,image/heif" hidden>
+      <p id="fileNote" role="status" hidden></p>
+    </div>
+    <div id="instructions" hidden>
+      <p id="touchHelp">拖动旋转，双指缩放，轻点相片看大图。用底部按钮切换场景，在「换照片」里挑一张替换。</p>
+      <dl>
+        <div><dt>张开手掌</dt><dd>星光散成银河</dd></div>
+        <div><dt>握紧拳头</dt><dd>星光聚成圣诞树</dd></div>
+        <div><dt>拇指食指捏合</dt><dd>打开最近的照片，再捏合关闭</dd></div>
+        <div><dt>左右挥手</dt><dd>转动视角</dd></div>
+      </dl>
+      <p>单手正对镜头，保持手势约半秒。挥手时快速平移，松开手势后再做下一次。</p>
+      <p class="privacy"><svg><use href="#lock"/></svg><span>开启后仅在本机实时识别，不录制、不上传。切回触摸或离开页面即关闭摄像头。照片只在本页内存中处理，刷新即清除。</span></p>
+      <div class="buttons" id="cameraConsent"><button id="stay" class="light">使用触摸</button><button id="allow" class="gold">开启摄像头</button></div>
+      <div class="buttons" id="look"><button id="theme" class="light" aria-pressed="true">切换翠绿树</button><button id="replay" class="light">重看双星开场</button></div>
+      <div class="buttons" id="settings"><button id="motion" class="light" aria-pressed="false">减少动效</button><button id="center" class="gold">恢复视角</button></div>
+    </div>
+  </div>
+</dialog>
+<noscript>请启用 JavaScript。</noscript>
+<script type="module" src="./src/app.js"></script>
+</body>
+</html>
