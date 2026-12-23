@@ -1,7 +1,7 @@
 // Scope-separated application cache for self-hosting. Never cache camera frames, blobs, queries or arbitrary responses.
 const base=self.registration.scope;
 const prefix='starry-noel:'+base+':';
-const bucket=prefix+'r3-01';
+const bucket=prefix+'r3-02';
 const url=s=>new URL(s,base).href;
 const shell=['./','index.html','style.css','assets/star.svg','assets/vibes.woff2',
   ...['cabin','snowman','truck','moon'].map(n=>'assets/'+n+'.svg'),

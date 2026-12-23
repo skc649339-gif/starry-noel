@@ -17,7 +17,7 @@ function hardware(){
 export function createScene(canvas,cards,quiet,notify){
  let seed=30817;
  function rng(){return(seed=seed*16807%2147483647)/2147483647}
- let resizePending=true,tier=hardware(),resolution=1,stable=0, width,height,cx,cy,scale,px,galaxyScale,frame;
+ let resizePending=true,tier=hardware(),resolution=1,rasterStep=0,stable=0, width,height,cx,cy,scale,px,galaxyScale,frame;
  // WebKit's Windows port can lose the composited layer after the drawing buffer is resized.
  // On WebKit keep storage stable across rotation and adapt the actual GL viewport and scissor.
  const useViewport=/AppleWebKit/.test(navigator.userAgent)&&!/Chrome|Chromium|Edg\//.test(navigator.userAgent);
@@ -174,10 +174,12 @@ export function createScene(canvas,cards,quiet,notify){
        canvas.dataset.fps=fps.toFixed(1);
        delay=fps<(quiet?22:34)?delay+1:0;
        stable=fps>(quiet?26:46)?stable+1:0;
-       const prev=resolution;
-       if(delay>=2||fps<19){resolution=Math.max(.52,resolution-.08);delay=0}
-       if(stable>=4){resolution=Math.min(1,resolution+.08);stable=0}
-       if(Math.abs(resolution-prev)>.001)resizePending=true;
+       // Keep steps integral so restoring 100% also restores the exact pixel dimensions.
+       const prev=rasterStep;
+       if(delay>=2||fps<19){rasterStep=Math.min(6,rasterStep+1);delay=0}
+       if(stable>=4){rasterStep=Math.max(0,rasterStep-1);stable=0}
+       resolution=(100-8*rasterStep)/100;
+       if(rasterStep!==prev)resizePending=true;
        cycles=since=0;
      }
    }
