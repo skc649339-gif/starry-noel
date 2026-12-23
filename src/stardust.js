@@ -6,8 +6,8 @@ export function garland(u,phase=0) {
  return polar(a,r,2.38-u*4.36+.088*Math.sin(a+.8));
 }
 const vertex=`
-attribute vec3 tint,spiral;
-attribute vec3 traits;
+attribute vec3 tint,spiral,traits;
+attribute vec4 pathData;
 uniform float t,unit,scatter,wish,intro,warm;
 vec3 random3(vec3 h){
   h=fract(h*vec3(.1031,.1030,.0973));
@@ -22,55 +22,86 @@ varying vec4 c;
 varying float kind;
 void main(){
   float member=float(gl_InstanceID);
-  // 12 independently positioned lights for each sample of the branch structure.
   vec3 rnd=random3(vec3(float(gl_VertexID)*.739,member*43.75,traits.y*210.));
   vec3 q=random3(rnd*85.4791+position.zyx);
   float seed=q.x;
   bool mote=member>.5;
   kind=mote?0.:traits.z;
-  float m=smoothstep(0.,1.,clamp((scatter-.1*seed)*1.112,0.,1.));
-  vec3 offset=(rnd+q-1.)*vec3(.146,.094,.146);
+  vec3 offset=(rnd+q-1.)*vec3(.133,.086,.133);
   vec3 p=position+offset*(mote?1.:.12);
-  vec3 arm=spiral+(rnd-.5)*vec3(.35,.22,.35);
-  float radius=length(arm.xz);
-  float a=m*(t*.14+.7/(.6+radius))+sin(m*3.14159)*(.54+seed*.93);
-  p=mix(p,arm,m);
-  p.xz=mat2(cos(a),sin(a),-sin(a),cos(a))*p.xz;
-  p.y+=sin(m*3.14159)*sin(38.*seed)*.72;
-  float gathering=smoothstep(.33+seed*.19,.84+.16*q.z,intro);
-  float side=mod(member,2.)*2.-1.;
+  float radius=spiral.x;
+  float m=0.,flight=0.;
+  // Each branch peels off in a separate wave. The same path runs backwards on return.
+  // The endpoints depend on phase only. A long time spent in a mode cannot wind up the angle.
+  if(scatter>0.){
+    float lag=pathData.w+.068*q.z;
+    float arrive=.795+.15*traits.y+.05*q.x;
+    float u=clamp((scatter-lag)/(arrive-lag),0.,1.);
+    m=u*u*(3.-2.*u);
+    flight=4.*m*(1.-m);
+    float fan=spiral.z;
+    float r0=pathData.x;
+    // Turn with the whole disk, even when adjacent tiers leave the tree at different times.
+    // Lock to an arm before reaching full radius; the same narrowing throat gathers on return.
+    float orbitPhase=scatter*scatter*(3.-2.*scatter);
+    float lo=(1.-m)*(1.-m);
+    float lockArm=1.-lo*lo;
+    float a=pathData.y+(pathData.z-3.28)*lockArm+3.28*orbitPhase;
+    float lane=sin(pathData.y+3.7*radius);
+    float aperture=.35+.65*orbitPhase;
+    float radial=(1.-lockArm)*r0+lockArm*aperture*radius;
+    radial+=flight*(.044*lane+.11*fan);
+    a+=flight*(.32-.39*fan+.095*lane-.13*q.x);
+    vec2 spoke=vec2(sin(a),cos(a));
+    vec2 normal=vec2(spoke.y,-spoke.x);
+    vec2 side=(rnd.xz-.5)*vec2(.088+.14*fan,.11+.21*fan);
+    p.xz=spoke*(radial+side.x*m)+normal*(side.y*m+flight*(q.z-.5)*.086)
+         +(1.-m)*offset.xz*(mote?1.:.12);
+    float lift=sin(3.*a-1.62*radius-6.2*orbitPhase);
+    float diskY=spiral.y+(rnd.y-.5)*(.106+.14*fan);
+    p.y=p.y*lo*(1.-.68*m)+diskY*m+flight*(.43*lift+.13*(fan-.5));
+  }
   if(intro<1.){
+    float gathering=smoothstep(.33+seed*.19,.84+.16*q.z,intro);
     float lead=clamp(intro*2.35-seed*.47,0.,1.);
-    vec3 from=twin(lead,side)+offset*(.31+seed*1.35);
-    vec3 burst=(rnd-.5)*vec3(6.,8.,10.);
-    p=mix(from,p,gathering)+burst*(4.*gathering*(1.-gathering));
+    vec3 from=twin(lead,mod(member,2.)*2.-1.)+offset*(.31+seed*1.35);
+    p=mix(from,p,gathering)+(rnd-.5)*vec3(6.,8.,10.)*(4.*gathering*(1.-gathering));
   }
   vec4 v=modelViewMatrix*vec4(p,1.);
   float d=12./max(.1,-v.z);
   gl_Position=projectionMatrix*v;
   float tw=.5+.5*sin(seed*100.+t*(1.25+seed*2.22));
-  float lit=.61+.34*tw;
-  if(kind>1.5)lit=.64+.5*tw;
-  float depth=mix(clamp(.56+(12.-abs(v.z))*.385,.043,1.03),.78,m);
-  vec3 galaxy=mix(vec3(.117,.74,.68),vec3(.47,.66,1.),smoothstep(0.,2.8,radius));
-  if(seed>.66)galaxy=vec3(1.,.69,.28);
-  galaxy=mix(vec3(1.,.88,.55),galaxy,smoothstep(.05,1.33,radius));
-  vec3 gold=mix(vec3(.96,.057,.018),vec3(1.,.64,.195),smoothstep(.29,.67,q.y));
-  if(q.y>.84)gold=vec3(1.,.89,.61);
-  vec3 branch=tint.r<tint.g*.67?mix(tint,gold*tint.g*1.21,warm):tint;
-  vec3 color=mix(branch,galaxy*mix(.44,1.,seed),m);
-  float size=mote?.005+.009*rnd.z*rnd.z:traits.x;
-  if(mote)lit*=.22+.19*q.z;
-  else if(kind<.5)lit*=.73;
-  if(intro<1.){
-    color=mix(side<0.?vec3(1.,.16,.15):vec3(1.,.75,.32),color,gathering);
-    lit*=mix(.018+.18*smoothstep(.33,.59,intro),1.,gathering);
+  float lit=.6+.34*tw;
+  if(kind>1.5)lit=.7+.58*tw;
+  float depth=mix(clamp(.545+(12.-abs(v.z))*.39,.043,1.03),.81,m);
+  vec3 galaxy=mix(vec3(.055,.83,.78),vec3(.51,.52,1.),smoothstep(.3,3.2,radius));
+  if(seed>.74)galaxy=vec3(1.,.68,.28);
+  galaxy=mix(vec3(1.,.836,.49),galaxy,smoothstep(.19,1.15,radius));
+  vec3 gold=mix(vec3(1.,.065,.021),vec3(1.,.65,.22),smoothstep(.28,.67,q.y));
+  if(q.y>.84)gold=vec3(1.,.904,.65);
+  vec3 branch=tint.r<tint.g*.67?mix(tint,gold*tint.g*1.18,warm):tint;
+  vec3 color=mix(branch,galaxy*mix(.5,1.,seed),m);
+  if(flight>0.){
+    float crest=1.-smoothstep(.015,.117,abs(m-.56-.08*(q.z-.5)));
+    vec3 trail=mix(vec3(1.,.345,.069),vec3(.087,.79,1.),smoothstep(.22,.85,m));
+    color=mix(color,trail,flight*.51);
+    lit*=1.-.546*flight;
+    lit*=1.+.39*crest;
   }
-  if(kind<.5)size*=mix(1.,.78,m);
-  if(kind>1.5)size*=.83+.34*tw;
+  float size=mote?.0043+.0098*rnd.z*rnd.z:traits.x;
+  if(mote)lit*=.235+.215*q.z;
+  else if(kind<.5)lit*=.714;
+  if(intro<1.){
+    float g=smoothstep(.33+seed*.19,.84+.16*q.z,intro);
+    color=mix(mod(member,2.)<.5?vec3(1.,.16,.15):vec3(1.,.75,.32),color,g);
+    lit*=mix(.018+.18*smoothstep(.33,.59,intro),1.,g);
+  }
+  if(kind<.5)size*=mix(1.,.86,m);
+  if(kind>1.5)size*=.94+.43*tw;
   size*=unit*d;
-  gl_PointSize=clamp(size,1.,64.);
-  c=vec4(color,lit*depth*(1.-.62*wish)*min(size*size,1.));
+  gl_PointSize=clamp(size,1.,84.);
+  float quietCore=1.-.29*m*(1.-smoothstep(.015,.54,radius));
+  c=vec4(color,lit*depth*(1.-.62*wish)*min(size*size,1.)*quietCore);
 }`;
 const fragment=`
 varying vec4 c;varying float kind;
@@ -78,18 +109,20 @@ void main(){
  vec2 p=abs(gl_PointCoord*2.-1.); float r=dot(p,p);
  if(r>1.)discard;
  float k;
- if(kind<.5) k=(1.-smoothstep(.01,.95,r))*.77;
- else if(kind<1.5) k=exp(-r*5.1)*.185;
+ if(kind<.5) k=.805*(1.-smoothstep(.018,.98,r));
+ else if(kind<1.5) k=.113*exp(-r*3.4)+.182*exp(-r*17.);
  else {
-   k=exp(-r*72.)+exp(-r*6.)*.19;
-   if(kind>2.5)k+=(exp(-p.x*36.)+exp(-p.y*36.))*pow(1.-sqrt(r),1.65)*.92;
+   // Tight luminous core and two halos with a gentle falloff, only on the sparse lamps.
+   k=exp(-r*98.)+.27*exp(-r*16.)+.09*exp(-r*3.6);
+   if(kind>2.5)k+=(exp(-p.x*49.)+exp(-p.y*49.))*pow(1.-sqrt(r),1.7)*.91;
  }
  gl_FragColor=vec4(c.rgb,c.a*k);
 }`;
+
 // Each point has an evergreen coordinate and a second coordinate on one of three spiral arms.
 export function field(parent,rng,uniforms){
  const limit=50000;
- const pos=[],color=[],dest=[],params=[];
+ const pos=[],color=[],dest=[],params=[],paths=[];
  const gauss=()=>rng()+rng()+rng()-1.5;
  const branches=[];
  for(let layer=0;layer<12;layer++){
@@ -101,11 +134,14 @@ export function field(parent,rng,uniforms){
  }
  function add(xyz,rgb,size,type){
    if(pos.length>=limit*3)return;
-   const z=rng(), arm=Math.floor(3*rng()), rr=3.25*Math.pow(rng(),.83);
-   let a=arm*TAU/3+Math.log(.36+rr)*2.98+gauss()*(.17+.18/(.2+rr));
-   if(rng()<.135)a+=rng()*TAU;
-   const rad=rr+gauss()*.115;
-   dest.push(...polar(a,rad,gauss()*(.19+.28/(1.+rr))+(z-.5)*rad*.087));
+   // Keep the arm index continuous around the seam, and a little denser near its crest.
+   const z=rng(),r0=Math.hypot(xyz[0],xyz[2]),a0=Math.atan2(xyz[0],xyz[2]);
+   const depth=Math.max(0,Math.min(1,(2.45-xyz[1])/4.9)),fan=rng()**2;
+   const rr=.025+3.19*(rng()<.58?rng()**.82:(.5*depth+.5*rng())**1.27);
+   const pitch=3.28*Math.log(.36+rr),lead=a0+4.52-.42*rr+.45*depth;
+   const angle=pitch+Math.round((lead-pitch)*3/TAU)*(TAU/3)+gauss()*(.079+.4*fan+.124/(.3+rr));
+   paths.push(r0,a0,angle-a0,.155*depth+.047*fan);
+   dest.push(rr,gauss()*(.094+.26*fan+.12/(.47+rr)),fan);
    pos.push(...xyz);color.push(...rgb);params.push(size,z,type);
  }
  for(let i=0;i<limit;i++){
@@ -145,6 +181,7 @@ export function field(parent,rng,uniforms){
  }
  const geom=new T.InstancedBufferGeometry();
  geom.instanceCount=12;
+ geom.setAttribute('pathData',new T.Float32BufferAttribute(paths,4));
  for(let [k,v] of Object.entries({position:pos,tint:color,traits:params,spiral:dest}))geom.setAttribute(k,new T.Float32BufferAttribute(v,3));
  const cloud=new T.Points(geom,new T.ShaderMaterial({uniforms,vertexShader:vertex,fragmentShader:fragment,
    transparent:true,blending:T.AdditiveBlending,depthTest:true,depthWrite:false}));

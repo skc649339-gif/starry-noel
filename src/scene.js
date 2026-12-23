@@ -5,9 +5,9 @@ import {ornaments,footing} from './decor.js';
 const clamp=T.MathUtils.clamp, mix=T.MathUtils.lerp;
 import {sparks} from './sparks.js';
 const stats=[
-  {px:1.12,area:.94e6},
-  {px:1.96,area:2.35e6},
-  {px:2.42,area:3.8e6}
+  {px:1.30,area:1.10e6},
+  {px:2.25,area:2.80e6},
+  {px:2.75,area:4.35e6}
 ];
 function hardware(){
  const n=navigator.hardwareConcurrency || 4,ram=navigator.deviceMemory||6;
@@ -21,12 +21,15 @@ export function createScene(canvas,cards,quiet,notify){
  // WebKit's Windows port can lose the composited layer after the drawing buffer is resized.
  // On WebKit keep storage stable across rotation and adapt the actual GL viewport and scissor.
  const useViewport=/AppleWebKit/.test(navigator.userAgent)&&!/Chrome|Chromium|Edg\//.test(navigator.userAgent);
- const side=[1024,1440,1872][tier];
+ // A portrait backing store saves tiles on every frame. Turn the camera and screen-space
+ // planes together for landscape and undo the turn on the composited canvas.
+ const side=[1104,1584,1920][tier],short=[800,1152,1472][tier];
+ const quarter=new T.Matrix4().makeRotationZ(Math.PI*.5);
  const renderer=new T.WebGLRenderer({canvas,alpha:false,antialias:tier>0&&!useViewport,powerPreference:'default'});
  renderer.setClearColor(0x031512);
  if(useViewport){
-   renderer.setDrawingBufferSize(side,side,1);
-   canvas.style.top='auto';
+   renderer.setDrawingBufferSize(short,side,1);
+   canvas.style.top='auto';canvas.style.transformOrigin='bottom left';
    canvas.dataset.sizing='viewport';
    renderer.setScissorTest(true);
  }else canvas.dataset.sizing='buffer';
@@ -34,26 +37,30 @@ export function createScene(canvas,cards,quiet,notify){
  camera.position.set(0,.36,12);camera.lookAt(0,0,0);camera.updateMatrixWorld();
  const root=new T.Group(),spinner=new T.Group(),base=new T.Group(),decor=new T.Group();
  scene.add(root);root.add(spinner,base);spinner.add(decor);
- const u={t:{value:0},unit:{value:1},ratio:{value:1},px:{value:1},scatter:{value:0},visibility:{value:1},wish:{value:0},warm:{value:1},intro:{value:quiet?1:0},festival:{value:0}};
+ const u={turned:{value:0},t:{value:0},unit:{value:1},ratio:{value:1},px:{value:1},scatter:{value:0},visibility:{value:1},wish:{value:0},warm:{value:1},intro:{value:quiet?1:0},festival:{value:0}};
  sky(scene,rng,u);
  const cloud=field(spinner,rng,u);
  const topper=ornaments(decor,base,rng,u);footing(base,rng,u);
- const skyShow=sparks(scene,root,rng,u);
+ const skyShow=sparks(scene,root,rng,u,spinner);
  let zoom=1,yaw=0,tilt=0,spin=0,throwSpeed=0,mode='tree',active=false,paused=false;
- let auto=0,move=0,last=0,lastDrag=0,clock=0,since=0,cycles=0,delay=0;
+ let auto=0,move=0,velocity=0,recenter=false,last=0,lastDrag=0,clock=0,since=0,cycles=0,delay=0;
  const bounds=document.querySelector('#bounds');
  function layout(){
    const box=bounds.getBoundingClientRect();
    width=canvas.parentElement.clientWidth||innerWidth;height=canvas.parentElement.clientHeight||innerHeight;
    const level=stats[tier];
-   const cap=useViewport?side/Math.max(width,height):Infinity;
-   px=Math.min(Math.max(1,devicePixelRatio),level.px,Math.sqrt(level.area/(width*height)),cap)*resolution;
+   const cap=useViewport?Math.min(side/Math.max(width,height),short/Math.min(width,height)):Infinity;
+   const turned=useViewport&&width>height;
+   u.turned.value=turned?1:0;
+   px=Math.min(Math.max(tier===2?1.125:1,devicePixelRatio),level.px,Math.sqrt(level.area/(width*height)),cap)*resolution;
    const rw=Math.max(1,Math.floor(width*px)),rh=Math.max(1,Math.floor(height*px));
    if(useViewport){
-     renderer.setViewport(0,0,rw,rh);
-     renderer.setScissor(0,0,rw,rh);
-     canvas.style.width=side*width/rw+'px';
-     canvas.style.height=side*height/rh+'px';
+     const w=turned?rh:rw,h=turned?rw:rh;
+     renderer.setViewport(0,0,w,h);
+     renderer.setScissor(0,0,w,h);
+     canvas.style.width=short*(turned?height:width)/w+'px';
+     canvas.style.height=side*(turned?width:height)/h+'px';
+     canvas.style.transform=turned?'translateY(-'+height+'px) rotate(90deg)':'none';
    }else if(canvas.width!==rw||canvas.height!==rh||renderer.getPixelRatio()!==px)
      renderer.setDrawingBufferSize(width,height,px);
    canvas.dataset.raster=rw+'x'+rh;
@@ -68,6 +75,10 @@ export function createScene(canvas,cards,quiet,notify){
    camera.aspect=width/height;camera.fov=2*Math.atan(height/(24*scale))*180/Math.PI;
    camera.setViewOffset(width,height,width/2-cx,height/2-cy,width,height);
    camera.updateProjectionMatrix();
+   if(turned){
+     camera.projectionMatrix.premultiply(quarter);
+     camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+   }
    canvas.dataset.quality=['low','medium','high'][tier];
    canvas.dataset.particles=cloud.geometry.attributes.position.count*cloud.geometry.instanceCount;
    canvas.dataset.resolution=resolution.toFixed(2);
@@ -82,15 +93,15 @@ export function createScene(canvas,cards,quiet,notify){
      let [side,r,Y,phase,angle]=lanes[i],el=cards[i];
      let a=phase+yaw+Math.sin(clock*.26+i*1.55)*.16;
      let z=side*Math.sin(a);
-     const x=side*Math.cos(a)*mix(r,2.59,m);
-     const y=Y*(1.+.31*m)+.056*Math.sin(clock*.71+i*1.67)+.22*z;
+     const x=side*Math.cos(a)*mix(r,2.94,m);
+     const y=Y*(1.+.64*m)+.056*Math.sin(clock*.71+i*1.67)+.22*z;
      const perspective=12/(12-z*r),ss=scale*mix(1,galaxyScale/scale,m)*zoom;
-     let size=Math.max(44,clamp(scale*.79,44,106)*perspective*clamp(zoom,.8,1.22));
+     let size=Math.max(44,clamp(scale*(.79-.116*m),44,106)*perspective*clamp(zoom,.8,1.22));
      let X=cx+x*ss*perspective, Y2=cy-y*ss*perspective;
      const edge=frame.width*.5-size*.64-3;
      X=clamp(X,cx-edge,cx+edge);
      Y2=clamp(Y2,frame.top+.66*size,frame.bottom-.66*size);
-     const opacity=clamp((z+.97)*3.84,0,1)*clamp(1+z*.27,.46,1)*(1-w)*T.MathUtils.smoothstep(u.intro.value,.72+i*.04,.88+i*.04);
+     const opacity=(1-.23*m-.19*m*(1-m))*clamp((z+.97)*3.84,0,1)*clamp(1+z*.27,.46,1)*(1-w)*T.MathUtils.smoothstep(u.intro.value,.72+i*.04,.88+i*.04);
      const vis=opacity>.29&&mode!=='greeting';
      current[i]={x:X/width,y:Y2/height,alpha:vis?opacity:0};
      if(el.style.width!=='80px')el.style.width='80px';
@@ -114,24 +125,38 @@ export function createScene(canvas,cards,quiet,notify){
    let dt=last?Math.min(.065,elapsed*.001):0;last=now;
    if(!quiet){
      clock+=dt;
-     if(!active&&now-lastDrag>2400)auto+=dt*.098;
+     if(!active&&now-lastDrag>2400)auto+=dt*(.09+.25*move);
      if(!active){yaw+=throwSpeed*dt;throwSpeed*=Math.exp(-6*dt)}
    }
    spin*=Math.exp(-5*dt);yaw+=spin*dt;
    const scatter=mode==='galaxy'?1:0,letter=mode==='greeting'?1:0;
    const advance=(x,target,r)=>x+clamp(target-x,-r,r);
-   move=quiet?scatter:advance(move,scatter,dt*.83);
+   // Preserve phase and momentum on an interrupted flight. Brake before changing direction.
+   if(quiet){move=scatter;velocity=0}
+   else for(let left=dt;left>0;left-=1/120){
+     const h=Math.min(left,1/120),distance=scatter-move;
+     const cruise=Math.sign(distance)*1.039*Math.sqrt(Math.abs(distance));
+     velocity+=(cruise-velocity)*(1-Math.exp(-h*14));
+     move=clamp(move+h*velocity,0,1);
+     if(move===1||move===0)velocity=0;
+   }
+   if(recenter){
+     const remaining=quiet?0:Math.exp(-dt*5.3);
+     zoom=1+(zoom-1)*remaining;tilt*=remaining;
+     if(Math.abs(zoom-1)+Math.abs(tilt)<.0005){zoom=1;tilt=0;recenter=false}
+   }
    u.scatter.value=move;
    const m=move*move*(3-2*move);
    u.wish.value=quiet?letter:advance(u.wish.value,letter,dt*1.86);
-   u.intro.value=quiet||active||mode!=='tree'?1:Math.min(1,u.intro.value+dt/2.86);
+   u.intro.value=quiet?1:Math.min(1,u.intro.value+dt/((active||mode!=='tree') ? .45 : 2.86));
    skyShow.twins.visible=u.intro.value<.56;
    skyShow.fireworks.visible=!quiet;
+   skyShow.streams.visible=!quiet&&move>.045&&move<.96;
    u.festival.value=quiet?0:(1-m*.73)*T.MathUtils.smoothstep(u.intro.value,.82,.95);
    u.visibility.value=(1-clamp(m*2.14,0,1))*(1-u.wish.value*.78)*T.MathUtils.smoothstep(u.intro.value,.625,.952);
    u.t.value=clock;
    spinner.rotation.y=auto+yaw;
-   spinner.rotation.x=m*.932+tilt;
+   spinner.rotation.x=(m*(1.78-.78*m))*.932+tilt;
    decor.visible=base.visible=u.visibility.value>.045;
    const shrink=(1-clamp(m*2.15,0,1))*(.78+.22*T.MathUtils.smoothstep(u.intro.value,.625,.962));
    decor.scale.setScalar(shrink);base.scale.setScalar(shrink);
@@ -142,16 +167,16 @@ export function createScene(canvas,cards,quiet,notify){
    u.unit.value=scale*px*factor*.978;
    project();
    renderer.render(scene,camera);
-   if(!quiet&&elapsed<360&&clock>1.25){
+   if(elapsed<600&&(quiet||clock>1.0)){
      since+=elapsed;cycles++;
-     if(since>=1650){
+     if(since>=1100){
        const fps=1000*cycles/since;
        canvas.dataset.fps=fps.toFixed(1);
-       delay=fps<32?delay+1:0;
-       stable=fps>51?stable+1:0;
+       delay=fps<(quiet?22:34)?delay+1:0;
+       stable=fps>(quiet?26:46)?stable+1:0;
        const prev=resolution;
-       if(delay>=2||fps<21){resolution=Math.max(.58,resolution-.14);delay=0}
-       if(stable>=4){resolution=Math.min(1,resolution+.07);stable=0}
+       if(delay>=2||fps<19){resolution=Math.max(.52,resolution-.08);delay=0}
+       if(stable>=4){resolution=Math.min(1,resolution+.08);stable=0}
        if(Math.abs(resolution-prev)>.001)resizePending=true;
        cycles=since=0;
      }
@@ -170,12 +195,12 @@ export function createScene(canvas,cards,quiet,notify){
    get positions(){return current},
    theme(isGold){u.warm.value=isGold?1:0},
    replay(){if(!quiet){clock=auto=0;u.intro.value=0}},
-   scaleTo(z){zoom=clamp(z,.68,1.78);project()},
-   rotate(x,y=0){yaw+=x;tilt=clamp(tilt+y,-.275,.26);project()},
+   scaleTo(z){recenter=false;zoom=clamp(z,.68,1.78);project()},
+   rotate(x,y=0){recenter=false;yaw+=x;tilt=clamp(tilt+y,-.275,.26);project()},
    drag(value,speed=0){active=value;throwSpeed=clamp(speed,-3.6,3.6);lastDrag=performance.now();spin=0},
    gesture(dir){if(quiet)yaw+=dir*.83;else spin=dir*5.8;lastDrag=performance.now()},
-   mode(next){mode=next;zoom=1;tilt=0;spin=throwSpeed=0},
-   reset(){yaw=tilt=spin=auto=throwSpeed=0;zoom=1;project()},
+   mode(next){mode=next;recenter=true;spin=throwSpeed=0},
+   reset(){recenter=false;yaw=tilt=spin=auto=throwSpeed=0;zoom=1;project()},
    still(value){quiet=value;throwSpeed=spin=0},
    nearest(x,y){let result=-1,min=Infinity;current.forEach((p,i)=>{
      if(p.alpha<.29)return;

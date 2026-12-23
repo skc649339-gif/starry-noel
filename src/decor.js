@@ -25,7 +25,9 @@ const metalF=`
    float gleam=pow(max(0.,dot(normalize(vec3(.94,.21,.31)),r)),11.);
    vec3 finalC=color*(.4+.64*diff+.19*stripe)+vec3(1.,.84,.52)*(.45*rim+spec+.24*gleam)+vec3(.05,.03,.01);
    finalC*=clamp(.63+(12.-view.z)*.42,.08,1.);
-   gl_FragColor=vec4(finalC*visibility,1.);
+   // Dither the receding solid layers so the light behind them remains visible.
+   if(visibility<.999 && fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837))))>visibility)discard;
+   gl_FragColor=vec4(finalC*(.7+.3*visibility),1.);
  }`;
 // Batch the ornaments, boxes, ribbons and bows. One indexed draw per moving assembly.
 class Batch{
