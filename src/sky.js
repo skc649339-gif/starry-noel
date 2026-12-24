@@ -7,7 +7,7 @@ export function sky(scene, rng, uniforms){
    vertexShader:`varying vec2 uv0;uniform float turned;
    void main(){uv0=uv;gl_Position=vec4(turned>.5?vec2(-position.y,position.x):position.xy,1.,1.);}`,
    fragmentShader:`varying vec2 uv0;
-   uniform float t,ratio,scatter;
+   uniform float t,ratio,scatter,intro;
    float hash(vec2 p){vec3 p3=fract(vec3(p.xyx)*.1031);p3+=dot(p3,p3.yzx+33.33);return fract((p3.x+p3.y)*p3.z);}
    float noise(vec2 p){vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
    return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
@@ -41,6 +41,12 @@ export function sky(scene, rng, uniforms){
      a+=vec3(.042,.009,.05)*(1.-smoothstep(.17,.52,uv0.y))*n;
      a+=vec3(.04,.07,.026)*exp(-22.*abs(p.y+.29))*glow;
      a*=1.-.44*smoothstep(.35,.5,abs(uv0.y-.02));
+     if(intro<.9){
+       float dawn=smoothstep(.32,.882,intro);
+       float spark=exp(-abs(intro-.477)*28.);
+       a*=.081*smoothstep(.06,.31,intro)+.919*dawn;
+       a+=vec3(.68,.32,.112)*spark*exp(-7.*length(p));
+     }
      gl_FragColor=vec4(a+(hash(gl_FragCoord.xy)-.5)*.012,1.);
    }`
  }));
@@ -50,7 +56,7 @@ export function sky(scene, rng, uniforms){
  g.setAttribute('position',new T.Float32BufferAttribute(p,3));
  const dust=new T.Points(g,new T.ShaderMaterial({
    uniforms,transparent:true,depthWrite:false,depthTest:false,blending:T.AdditiveBlending,
-   vertexShader:`uniform float t,px,turned;
+   vertexShader:`uniform float t,px,turned,intro;
    varying vec3 col;varying float shape;
    void main(){
      float d=position.z,f=fract(d*543.42),tw=.64+.36*sin(t*(.8+1.6*f)+d*273.);
@@ -63,6 +69,7 @@ export function sky(scene, rng, uniforms){
      p.y=fract(p.y-t*(d>.78 && (d<.975||d>.995)?(.011+.028*f):.0009));
      p.x=fract(p.x+sin(d*42.+t*.39)*(d>.78?.024:.001));
      p=p*2.-1.;gl_Position=vec4(turned>.5?vec2(-p.y,p.x):p,.96,1.);
+     col*=smoothstep(.2,.79,intro);
      gl_PointSize=s*px;
    }`,
    fragmentShader:`varying vec3 col; varying float shape;

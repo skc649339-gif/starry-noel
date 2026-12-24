@@ -145,3 +145,80 @@ dd{text-align:right}
 @media(max-width:355px){#modes button,#actions button{font-size:13px;gap:4px}header{padding:9px 8px}#hint{font-size:11px}dl div{font-size:13px}.sheet .privacy{font-size:12px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 html.quiet *{animation:none!important;transition:none!important}
+/* The page stays dark until the active cache has been identified. */
+html.boot,html.boot body,#app[data-intro=night]{background:#000}
+html.boot #app{visibility:hidden}
+#app[data-intro=night] #webgl{visibility:hidden}
+#app:not([data-intro=ready]) :is(header,#footer,#cards){opacity:0;visibility:hidden;pointer-events:none}
+#app[data-intro=glow] :is(header,#cards){visibility:visible;opacity:1;transition:opacity .58s ease-out}
+#app[data-intro=ready] :is(header,#footer,#cards){transition:opacity .32s ease-out}
+#skipIntro{position:absolute;bottom:calc(19px + var(--bottom));right:calc(18px + var(--right));font-size:13px;padding:0 15px;background:#03141461;color:#f2dda5d6;border:1px solid #f3df9829;border-radius:24px;z-index:4;animation:enter .46s var(--ease) both}
+#skipIntro span{font-size:21px}
+#app[data-intro=night] #skipIntro{visibility:hidden}
+#app[data-scene=greeting] #mast{opacity:0}
+#wish{gap:clamp(10px,2.6vh,25px);padding:0 6px;background:radial-gradient(ellipse closest-side,#021e1cfa 8%,#021e1ede 66%,transparent 115%)}
+#wish #salutation{flex:none;max-width:94%;overflow-wrap:anywhere;text-wrap:balance;letter-spacing:.025em;text-indent:0;line-height:1.28;unicode-bidi:plaintext;color:#ffe4a4}
+#wish #salutation.script{font-family:Vibes,Georgia,serif;letter-spacing:0;white-space:nowrap;line-height:1.43;padding-inline:.12em}
+#verse{font-size:clamp(15px,2.5vh,25px);line-height:1.85;letter-spacing:.085em}
+.wishActions{display:flex;gap:10px;flex:none}
+#wish .wishActions button{padding:0 clamp(13px,4.2vw,24px);font-size:15px;min-height:46px}
+#wish #nextWish{color:var(--gold);font-size:14px;margin-top:clamp(-18px,-2vh,-8px)}
+#nextWish svg{width:17px}
+#writePage label{font-size:14px;color:#d3e4d6;display:block;margin:5px 3px 10px}
+#wishInput{appearance:none;box-sizing:border-box;resize:none;width:100%;background:#021b17ab;color:#fff0c3;border-radius:var(--inner);padding:13px 16px;border:var(--line);font:500 20px/1.55 "Songti SC",SimSun,serif;user-select:text;-webkit-user-select:text}
+#wishInput:focus-visible{outline:2px solid var(--gold)}
+#wishCount{text-align:right;color:#dfd7b7;margin:3px 5px;font-size:13px}
+#postcard{margin:0 auto;display:block;max-width:100%;max-height:calc(100dvh - 260px - var(--top) - var(--bottom));width:auto;height:auto;border-radius:var(--inner);border:var(--line);user-select:auto;-webkit-user-select:auto;-webkit-touch-callout:default;touch-action:manipulation}
+#cardNote{font-size:13px;line-height:1.58}
+#downloadCard{flex:1;display:inline-flex;justify-content:center;align-items:center;min-height:48px;border-radius:var(--inner);text-decoration:none}
+#downloadCard:active{scale:.96}
+#cardPage{touch-action:pan-y}
+#coach,#update{position:fixed;z-index:10;top:calc(var(--top) + clamp(12px,12vh,120px));left:50%;translate:-50%;display:flex;align-items:center;width:min(92%,350px);background:#072b24f7;box-shadow:0 8px 48px #0314139c;border:var(--line);padding:12px;border-radius:var(--round);animation:enter .28s var(--ease) both}
+#coach>div{flex:1;display:grid;justify-items:center;font-size:14px;font-weight:500;color:#fee0a6;gap:1px;animation:enter .32s var(--ease) both}
+#coach>div:nth-child(2){animation-delay:45ms}
+#coach>div:nth-child(3){animation-delay:90ms}
+#coach svg{width:33px;height:33px;stroke-width:1.36;margin-bottom:4px}
+#coach span{color:var(--muted);font-size:12px}
+#skipCoach{font-size:13px;color:#ebd5a6}
+#update{z-index:100;top:calc(var(--top) + 12px);padding:16px;gap:10px;flex-wrap:wrap;text-align:center}
+#update p{width:100%;font-size:14px;line-height:1.65}
+#update button{flex:1;border-radius:var(--inner)}
+@supports(corner-shape:superellipse(1.25)){#coach,#update,#postcard,#wishInput,#downloadCard{corner-shape:superellipse(1.25)}}
+@media(max-height:710px){#wish{gap:11px}#verse{font-size:15px;line-height:1.65}}
+@media(min-aspect-ratio:1/1) and (max-height:740px){
+ #wish{left:calc(var(--left) + var(--rail));right:calc(var(--right) + var(--rail));gap:9px}
+ #wish .wishActions button{padding:0 13px;font-size:14px;min-height:44px}
+ #wish #nextWish{margin-top:-9px}
+ #coach{top:calc(var(--top) + 8px)}
+ #cardPage:not([hidden]){display:grid;grid-template-columns:minmax(90px,42%) 1fr;align-items:center;column-gap:16px}
+ #postcard{grid-row:span 2;max-height:calc(100dvh - 124px - var(--top) - var(--bottom))}
+ #exports{flex-direction:column;gap:8px}
+ #cardNote{margin:0 0 9px}
+ dialog:has(#cardPage:not([hidden])){width:min(550px,88%)}
+}
+@media(max-height:365px){#wish .flourish{display:none}#wish{gap:6px}}
+@media(max-width:590px) and (orientation:landscape){#wish .wishActions button{padding:0 11px;gap:5px}}
+#wish #salutation{white-space:nowrap;text-wrap:nowrap}
+#salutation span{display:block}
+#app[data-intro=ready] #footer{visibility:visible}
+@media(max-height:500px) and (orientation:portrait){#app{--head:50px;--foot:108px}#wish .flourish,#hint{display:none}}
+/* First-use diagram borrows the header while keeping the real camera and tree visible. */
+#app:has(#coach:not([hidden])) #mast{visibility:hidden}
+#coach{top:calc(var(--top) + 10px);padding:10px 12px;line-height:1.32}
+#coach>div{gap:0}
+#coach svg{width:30px;height:30px}
+@media(max-width:480px) and (orientation:portrait){
+ #app:has(#coach:not([hidden])) header{visibility:hidden}
+}
+@media(min-aspect-ratio:1/1) and (max-height:740px){
+ #coach{left:calc(var(--left) + 6px);translate:0;width:calc(var(--rail) - 10px);flex-direction:column;padding:9px 6px 0;border-radius:20px;gap:5px}
+ #coach>div{width:100%;font-size:12px;grid-template-columns:32px 1fr;grid-template-rows:1fr 1fr;align-items:center}
+ #coach svg{grid-row:1/3;margin:0;width:24px;height:24px}
+ #coach span{font-size:11px}
+ #skipCoach{width:100%}
+}
+@media(min-aspect-ratio:1/1) and (max-height:380px){
+ #coach{gap:1px;padding:4px 5px 0}
+ #coach>div{line-height:1.12}
+ #app:has(#coach:not([hidden])) #preview{height:24vh;bottom:calc(var(--bottom) + 56px)}
+}

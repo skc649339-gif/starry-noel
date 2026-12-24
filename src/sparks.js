@@ -24,16 +24,40 @@ export function sparks(scene,root,rng,uniforms,spinner){
    uniform float intro,unit;
    varying vec3 color;varying float intensity,head;
    void main(){
-     float time=clamp(intro*2.35-position.x*.31,0.,1.);
-     float a=.75+time*5.5,r=3.58*pow(max(0.,1.-time),1.09);
-     vec3 at=vec3(position.y*r*cos(a),position.y*r*sin(a),sin(time*6.28)*.53);
-     at.xy+=(position.z-.5)*vec2(cos(position.z*193.),sin(position.z*193.))*position.x*.23;
+     // At contact the same two tails split into 150 sprays. Air drag slows the tips.
+     if(intro>.477){
+       float id=floor(float(gl_VertexID)/16.),trail=mod(float(gl_VertexID),16.)/16.;
+       float k=fract(id*.618033989),life=clamp((intro-.477)/.317,0.,1.);
+       float travel=max(0.,life-trail*(.076+.198*k)-.024*k);
+       float dist=(1.-exp(-5.1*travel))*(.53+2.31*k);
+       float angle=id*2.0268+.113*travel+.36*k;
+       vec3 ray=vec3(cos(angle)*.91,sin(angle)*1.14,.64*sin(23.*k));
+       ray.xy+=vec2(.022,-.165)*travel;
+       gl_Position=projectionMatrix*modelViewMatrix*vec4(ray*dist,1.);
+       color=mix(vec3(1.,.38,.102),vec3(1.,.94,.66),k*.69+.3*(1.-trail));
+       head=trail==0.&&k>.76?1.:0.;
+       float ripple=.7+.29*cos(45.*k+life*11.);
+       intensity=smoothstep(0.,.102,travel)*(1.-smoothstep(.26+.27*k,.99,life))*(1.-trail)*ripple;
+       gl_PointSize=unit*(head>.5?.246:trail==0.?.075:.038+.026*k);
+       if(head>.5)intensity*=2.2;
+       return;
+     }
+     float age=clamp((intro-.055)/.414,0.,1.);
+     float time=max(0.,age-position.x*.36*(1.-smoothstep(.70,1.,age)));
+     float a=.53+time*(5.35+2.2*time);
+     float r=2.01*(1.-time*time)*(.9+.1*cos(time*6.283));
+     vec3 at=vec3(position.y*r*cos(a),position.y*r*sin(a)*1.18,position.y*sin(time*6.28)*.41);
+     at.xy+=(position.z-.5)*vec2(cos(position.z*193.),sin(position.z*193.))*position.x*.32;
      gl_Position=projectionMatrix*modelViewMatrix*vec4(at,1.);
      head=position.x==0.?1.:0.;
      color=position.y<0.?vec3(1.,.12,.19):vec3(1.,.74,.23);
-     if(head>.5)color=mix(color,vec3(1.),.42);
-     intensity=(head>.5?1.8:(1.-position.x)*.74)*(1.-smoothstep(.41,.55,intro));
-     gl_PointSize=unit*(head>.5?1.27:(.039+position.z*.047)*(1.-.7*position.x));
+     float flash=exp(-pow(abs(intro-.47)*35.,2.));
+     float fade=smoothstep(.048,.099,intro)*(1.-smoothstep(.467,.51,intro));
+     if(head>.5)color=mix(color,vec3(1.),.47);
+     bool halo=position.x>0.&&position.x<.001;
+     float visible=smoothstep(.0,.045,time);
+     intensity=fade*(halo?.21:head>.5?2.4:visible*(1.-position.x)*.48*(1.-flash));
+     gl_PointSize=unit*(halo?2.0+flash*1.8:head>.5?1.68+flash:.036+position.z*.041*(1.-position.x));
    }`,root);
  // Fibonacci shells: a pearl at the head, a cooling trail, then drifting embers.
  for(let j=0;j<4;j++)for(let i=0;i<156;i++){
@@ -46,7 +70,7 @@ export function sparks(scene,root,rng,uniforms,spinner){
    varying vec3 color;varying float intensity,head;
    void main(){
      float burst=floor(position.z),tail=fract(position.z);
-     float age=mod(t-2.69-burst*2.21,11.);
+     float age=mod(t-2.43-(burst<1.5?burst*.315:burst*2.19),11.);
      float seed=fract(position.x*5.789);
      float side=mod(burst,2.)*2.-1.;
      float at=max(0.,age-tail*(.143+.193*seed)-seed*.036);

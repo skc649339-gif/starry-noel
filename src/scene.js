@@ -116,6 +116,21 @@ export function createScene(canvas,cards,quiet,notify){
      }
    }
  }
+ const opening=3.14;
+ const app=document.querySelector('#app');
+ function reveal(){
+   const i=u.intro.value,stage=i<.045?'night':i<.47?'orbit':i<.795?'burst':i<1?'glow':'ready';
+   if(app.dataset.intro!==stage||!app.hasAttribute("data-started")){
+     app.dataset.started="true";
+     app.dataset.intro=stage;
+     document.querySelector('#skipIntro').hidden=i>=1;
+     for(const el of document.querySelectorAll('header,#footer,#cards'))el.inert=i<1;
+   }
+ }
+ function skip(){
+   if(u.intro.value===1)return false;
+   clock=opening;u.intro.value=1;reveal();return true;
+ }
  function animate(now){
    requestAnimationFrame(animate);
    if(document.hidden||paused)return;
@@ -148,11 +163,12 @@ export function createScene(canvas,cards,quiet,notify){
    u.scatter.value=move;
    const m=move*move*(3-2*move);
    u.wish.value=quiet?letter:advance(u.wish.value,letter,dt*1.86);
-   u.intro.value=quiet?1:Math.min(1,u.intro.value+dt/((active||mode!=='tree') ? .45 : 2.86));
-   skyShow.twins.visible=u.intro.value<.56;
+   u.intro.value=quiet?1:Math.min(1,u.intro.value+dt/opening);
+   if(app.dataset.intro!=='ready')reveal();
+   skyShow.twins.visible=u.intro.value<.795;
    skyShow.fireworks.visible=!quiet;
    skyShow.streams.visible=!quiet&&move>.045&&move<.96;
-   u.festival.value=quiet?0:(1-m*.73)*T.MathUtils.smoothstep(u.intro.value,.82,.95);
+   u.festival.value=quiet?0:(1-m*.73)*T.MathUtils.smoothstep(u.intro.value,.71,.80);
    u.visibility.value=(1-clamp(m*2.14,0,1))*(1-u.wish.value*.78)*T.MathUtils.smoothstep(u.intro.value,.625,.952);
    u.t.value=clock;
    spinner.rotation.y=auto+yaw;
@@ -191,19 +207,50 @@ export function createScene(canvas,cards,quiet,notify){
  window.addEventListener('resize',resize);
  canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();paused=true;notify('图形渲染已暂停，正在恢复')});
  canvas.addEventListener('webglcontextrestored',()=>{paused=false;resize();notify('星光已恢复')});
- layout();requestAnimationFrame(animate);
+ // One offscreen draw, independent of viewport, zoom, orientation and current mode.
+ // Read only this Three.js scene. DOM photos, video, controls and dialogs never enter the target.
+ function cardFrame(){
+   if(paused)throw Error('context lost');
+   const width=1080,height=1920,unit=169;
+   const lens=new T.PerspectiveCamera(2*Math.atan(height/(24*unit))*180/Math.PI,width/height,.25,65);
+   lens.position.copy(camera.position);lens.quaternion.copy(camera.quaternion);
+   lens.setViewOffset(width,height,0,-83,width,height);
+   const target=new T.WebGLRenderTarget(width,height,{depthBuffer:true});
+   const previous=renderer.getRenderTarget(),saved={};
+   for(const k in u)saved[k]=u[k].value;
+   const objects=[root,decor,base,spinner,topper,skyShow.twins,skyShow.fireworks,skyShow.streams];
+   const transforms=objects.map(obj=>[obj.scale.clone(),obj.rotation.clone(),obj.visible]);
+   const pixels=new Uint8Array(width*height*4);
+   try{
+     const fixed={turned:0,t:3.38,unit:unit*.978,px:2.55,ratio:width/height,scatter:0,visibility:1,wish:0,intro:1,festival:.86};
+     for(const k in fixed)u[k].value=fixed[k];
+     for(const obj of [root,decor,base]){obj.scale.setScalar(1);obj.visible=true}
+     spinner.rotation.set(0,.254,0);topper.rotation.set(0,0,0);
+     skyShow.twins.visible=skyShow.streams.visible=false;skyShow.fireworks.visible=true;
+     renderer.setRenderTarget(target);
+     renderer.render(scene,lens);
+     renderer.readRenderTargetPixels(target,0,0,width,height,pixels);
+     return {width,height,pixels};
+   }finally{
+     renderer.setRenderTarget(previous);target.dispose();
+     for(const k in saved)u[k].value=saved[k];
+     objects.forEach((obj,i)=>{const [size,rotation,vis]=transforms[i];obj.scale.copy(size);obj.rotation.copy(rotation);obj.visible=vis});
+   }
+ }
+ layout();reveal();requestAnimationFrame(animate);
  return {
    get zoom(){return zoom},get low(){return tier===0},
    get positions(){return current},
    theme(isGold){u.warm.value=isGold?1:0},
-   replay(){if(!quiet){clock=auto=0;u.intro.value=0}},
+   skip,cardFrame,
+   replay(){if(!quiet){clock=auto=move=velocity=u.scatter.value=u.wish.value=0;u.intro.value=0;reveal()}},
    scaleTo(z){recenter=false;zoom=clamp(z,.68,1.78);project()},
    rotate(x,y=0){recenter=false;yaw+=x;tilt=clamp(tilt+y,-.275,.26);project()},
    drag(value,speed=0){active=value;throwSpeed=clamp(speed,-3.6,3.6);lastDrag=performance.now();spin=0},
    gesture(dir){if(quiet)yaw+=dir*.83;else spin=dir*5.8;lastDrag=performance.now()},
-   mode(next){mode=next;recenter=true;spin=throwSpeed=0},
+   mode(next){skip();mode=next;recenter=true;spin=throwSpeed=0},
    reset(){recenter=false;yaw=tilt=spin=auto=throwSpeed=0;zoom=1;project()},
-   still(value){quiet=value;throwSpeed=spin=0},
+   still(value){quiet=value;if(quiet)skip();throwSpeed=spin=0},
    nearest(x,y){let result=-1,min=Infinity;current.forEach((p,i)=>{
      if(p.alpha<.29)return;
      const d=Math.hypot((x-p.x)*width,(y-p.y)*height);

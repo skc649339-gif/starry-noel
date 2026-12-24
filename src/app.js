@@ -18,6 +18,7 @@ catch(e){console.error(e);$('#fallback').hidden=false;$('#reload').onclick=()=>l
 $('#hint').textContent='拖动旋转　·　双指缩放　·　轻点照片';
 
 import {camera} from './camera.js';
+import {greetings} from './greeting.js';
 import {music} from './music.js';
 music($('#music'),toast);
 let mode='tree',selected=0,view='',wishIndex=0,importJob=0;
@@ -43,6 +44,7 @@ function showMode(next){
  scene.mode(next);
  $('#wish').hidden=next!=='greeting';
  $('#verse').textContent=wishes[wishIndex];
+ if(next==='greeting')greeting.fit();
 }
 $$('[data-mode]').forEach(el=>el.onclick=()=>showMode(el.dataset.mode));
 $('#nextWish').onclick=()=>{
@@ -50,14 +52,24 @@ $('#nextWish').onclick=()=>{
   if(!quiet)$('#verse').animate([{opacity:.26,translate:'0 8px'},{opacity:1,translate:'0 0'}],{duration:400,easing:'ease-out'});
 };
 function openPanel(name){
- view=name;photoPage.hidden=name!=='photo';instructions.hidden=name==='photo';
- $('#dialogTitle').textContent=name==='photo'?'星光相册':name==='camera'?'用手势点亮':'星夜玩法';
+ view=name;photoPage.hidden=name!=='photo';instructions.hidden=!['help','camera'].includes(name);
+ $('#writePage').hidden=name!=='write';$('#cardPage').hidden=name!=='card';$('#extraHelp').hidden=name!=='help';
+ $('#dialogTitle').textContent=name==='write'?'写下祝福':name==='card'?'星光贺卡':name==='photo'?'星光相册':name==='camera'?'用手势点亮':'星夜玩法';
  $('#look').hidden=$('#settings').hidden=name!=='help';$('#cameraConsent').hidden=name!=='camera';
  $('#touchHelp').hidden=name!=='help';
  if(!panel.open)panel.showModal();
  panel.scrollTop=0;
 }
-function dismiss(){panel.close();view='';importJob++}
+function dismiss(){
+ if(view==='card')greeting.clear();
+ if(view==='write')$('#wishInput').value='';
+ panel.close();view='';importJob++;
+}
+const greeting=greetings({scene,openPanel,dismiss,toast});
+$('#skipIntro').onclick=()=>scene.skip();
+app.addEventListener('pointerdown',e=>{
+ if(scene.skip()){e.preventDefault();e.stopPropagation()}
+},true);
 panel.addEventListener('cancel',e=>{e.preventDefault();dismiss()});
 panel.addEventListener('click',e=>{if(e.target===panel)dismiss()});
 $('#dismiss').onclick=dismiss;
@@ -134,13 +146,25 @@ function cleanup(){
 }
 window.addEventListener('pagehide',e=>{if(!e.persisted)cleanup()});
 
+const coach=$('#coach'),coachKey='starry-noel:shown-hands';
+let coached=false,coachTimer;
+try{coached=localStorage.getItem(coachKey)==='1'}catch{}
+function endCoach(){clearTimeout(coachTimer);coach.hidden=true}
+function showCoach(){
+ if(coached)return;
+ coached=true;try{localStorage.setItem(coachKey,'1')}catch{}
+ coach.hidden=false;coachTimer=setTimeout(endCoach,3000);
+}
+$('#skipCoach').onclick=endCoach;
 const device=camera({notify:toast,low:()=>scene.low,
   onState(next){
     app.dataset.input=next;
+    if(next==='hands')showCoach();else endCoach();
     $('#touchMode').setAttribute('aria-pressed',next==='touch');
     $('#handMode').setAttribute('aria-pressed',next!=='touch');updateHint()
   },
   onGesture(event){
+    if(scene.skip())return;
     if(panel.open){
       if(view==='photo'&&event.name==='pinch')dismiss();
       return;
@@ -196,6 +220,7 @@ for(const name of ['pointerup','pointercancel','lostpointercapture'])world.addEv
 cards.forEach((card,i)=>card.addEventListener('click',e=>{if(!e.detail&&!panel.open)photo(i)}));
 world.addEventListener('wheel',e=>{e.preventDefault();scene.scaleTo(scene.zoom*Math.exp(-e.deltaY*.001))},{passive:false});
 window.addEventListener('keydown',e=>{
+ if(!panel.open&&(e.key===' '||e.key==='Escape'||e.key==='Enter')&&scene.skip()){e.preventDefault();return}
  if(panel.open){
    if(view==='photo'&&e.key==='ArrowLeft')photo(selected-1);
    if(view==='photo'&&e.key==='ArrowRight')photo(selected+1);
@@ -209,6 +234,3 @@ window.addEventListener('keydown',e=>{
  if(e.key==='Escape')device.stop()
 });
 updateHint();
-if('serviceWorker' in navigator&&isSecureContext){
-  navigator.serviceWorker.register('./sw.js',{scope:'./'}).catch(()=>{app.dataset.offline='unavailable'});
-}

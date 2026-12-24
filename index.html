@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" class="boot">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#031916">
-<meta name="noel-version" content="r3">
+<meta name="noel-version" content="r4">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self'; media-src 'self' blob:; connect-src 'self'; worker-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
 <title>星光圣诞夜 · Merry Christmas</title>
@@ -26,8 +26,12 @@
   <symbol id="restore" viewBox="0 0 24 24"><path d="M4 5v6h6M4 11a8.4 8.4 0 1 1 2 7"/></symbol>
   <symbol id="lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/></symbol>
   <symbol id="left" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol>
+  <symbol id="fist" viewBox="0 0 24 24"><rect x="4" y="6" width="4" height="8" rx="2"/><rect x="8" y="4" width="4" height="9" rx="2"/><rect x="12" y="5" width="4" height="8" rx="2"/><rect x="16" y="7" width="4" height="7" rx="2"/><path d="M20 12v3q0 7-7 7h-2c-4 0-7-2-8-6l-.7-4a2 2 0 0 1 2-2m0 4 5-1h4a2 2 0 1 1 0 4H9"/></symbol>
+  <symbol id="pinch" viewBox="0 0 24 24"><path d="M6 10C1 6 5 1 9 3c3 1 4 4 4 7V4a1.5 1.5 0 0 1 3 0v7-5a1.5 1.5 0 0 1 3 0v6-3a1.5 1.5 0 0 1 3 0v5q0 8-8 8h-2c-3 0-5-1-6.5-3l-3-5C1 11 4 9 6 11l3 3q3-3 0-7L7 10Z"/></symbol>
+  <symbol id="pen" viewBox="0 0 24 24"><path d="m4 15 12-12 5 5-12 12-6 1zM14 5l5 5M4 15l5 5"/></symbol>
+  <symbol id="share" viewBox="0 0 24 24"><path d="M12 15V2m-4 4 4-4 4 4M7 10H4v11h16V10h-3"/></symbol>
 </defs></svg>
-<main id="app" data-scene="tree" data-input="touch">
+<main id="app" data-intro="night" inert data-scene="tree" data-input="touch">
   <div id="world" role="group" aria-label="圣诞星空，可拖动、双指缩放，用左右键旋转、加减键缩放" tabindex="0">
     <canvas id="webgl" aria-hidden="true"></canvas>
     <div id="cards"></div>
@@ -37,12 +41,17 @@
     <div id="mast"><h1 lang="en">Merry Christmas</h1><p class="flourish">愿你岁岁有星光</p></div>
     <button id="guide" class="round" aria-label="玩法与隐私"><svg><use href="#help"/></svg></button>
   </header>
+  <button id="skipIntro" hidden>跳过开场 <span aria-hidden="true">›</span></button>
   <div id="bounds" aria-hidden="true"></div>
   <section id="wish" hidden aria-live="polite">
     <p class="flourish" lang="en">A WISH FOR YOU</p>
-    <h2>圣诞快乐</h2>
+    <h2 dir="auto" id="salutation">Merry Christmas</h2>
     <p id="verse"></p>
-    <button class="light" id="nextWish"><svg><use href="#restore"/></svg>再许一愿</button>
+    <div class="wishActions">
+      <button id="editWish" class="light"><svg><use href="#pen"/></svg>写祝福</button>
+      <button id="makeCard" class="gold"><svg><use href="#share"/></svg>生成贺卡</button>
+    </div>
+    <button id="nextWish"><svg><use href="#restore"/></svg>再许一愿</button>
   </section>
   <div id="preview" hidden>
     <video muted playsinline autoplay disablepictureinpicture></video>
@@ -63,12 +72,33 @@
       <button id="photos"><svg><use href="#photo"/></svg>换照片</button>
     </div>
   </div>
+  <aside id="coach" hidden aria-label="手势图解">
+    <div><svg><use href="#hand"/></svg>张手<span>散开</span></div>
+    <div><svg><use href="#fist"/></svg>握拳<span>收回</span></div>
+    <div><svg><use href="#pinch"/></svg>捏合<span>看照片</span></div>
+    <button id="skipCoach" aria-label="跳过手势图解">跳过</button>
+  </aside>
   <div id="toast" role="status"></div>
   <section id="fallback" hidden><h2>星光暂时熄灭了</h2><p>请在启用 WebGL 2 的 Safari 或 Chrome 中打开。</p><button class="gold" id="reload">重新点亮</button></section>
 </main>
 <dialog id="panel" aria-labelledby="dialogTitle">
   <div class="sheet">
     <div class="head"><h2 id="dialogTitle"></h2><button class="round" id="dismiss" aria-label="关闭"><svg><use href="#close"/></svg></button></div>
+    <div id="writePage" hidden>
+      <label for="wishInput">写在星空和贺卡上</label>
+      <textarea id="wishInput" rows="2" dir="auto" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Merry Christmas" aria-describedby="wishCount wishInfo"></textarea>
+      <div id="wishCount" role="status"></div>
+      <p class="privacy" id="wishInfo"><svg><use href="#lock"/></svg>只保存在此浏览器，不上传。留空可恢复默认祝福。</p>
+      <div class="buttons"><button id="defaultWish" class="light">恢复默认</button><button id="saveWish" class="gold">保存祝福</button></div>
+    </div>
+    <div id="cardPage" hidden>
+      <img id="postcard" hidden alt="竖版圣诞树祝福贺卡">
+      <p id="cardNote" role="status">正在本机绘制贺卡…</p>
+      <div class="buttons" id="exports" hidden>
+        <a href="#" id="downloadCard" download="Starry-Noel.png" class="light">下载图片</a>
+        <button id="shareCard" class="gold"><svg><use href="#share"/></svg>系统分享</button>
+      </div>
+    </div>
     <div id="photoPage" hidden>
       <div id="large"><img alt=""><button id="prev" class="round" aria-label="上一张"><svg><use href="#left"/></svg></button><button id="next" class="round" aria-label="下一张"><svg><use href="#left"/></svg></button></div>
       <div id="thumbs"></div>
@@ -87,13 +117,15 @@
       </dl>
       <p>单手正对镜头，保持手势约半秒。挥手时快速平移，松开手势后再做下一次。</p>
       <p class="privacy"><svg><use href="#lock"/></svg><span>开启后仅在本机实时识别，不录制、不上传。切回触摸或离开页面即关闭摄像头。照片只在本页内存中处理，刷新即清除。</span></p>
+      <p class="privacy" id="extraHelp">在「祝福」里写大字、生成竖屏贺卡。贺卡只含树和祝福，不含照片或摄像画面。文字保存在当前浏览器。</p>
       <div class="buttons" id="cameraConsent"><button id="stay" class="light">使用触摸</button><button id="allow" class="gold">开启摄像头</button></div>
       <div class="buttons" id="look"><button id="theme" class="light" aria-pressed="true">切换翠绿树</button><button id="replay" class="light">重看双星开场</button></div>
       <div class="buttons" id="settings"><button id="motion" class="light" aria-pressed="false">减少动效</button><button id="center" class="gold">恢复视角</button></div>
     </div>
   </div>
 </dialog>
+<section id="update" role="status" hidden><p id="upgradeText"></p><button class="gold" id="acceptUpdate" hidden>刷新</button><button id="keepPage" hidden>稍后</button></section>
 <noscript>请启用 JavaScript。</noscript>
-<script type="module" src="./src/app.js"></script>
+<script type="module" src="./src/boot.js"></script>
 </body>
 </html>

@@ -15,8 +15,9 @@ vec3 random3(vec3 h){
   return fract((h.xxy+h.yxx)*h.zyx);
 }
 vec3 twin(float v,float signum){
-  float theta=.75+v*5.5,r=3.58*pow(max(0.,1.-v),1.09);
-  return vec3(signum*r*cos(theta),signum*r*sin(theta),sin(v*6.28)*.53);
+  float theta=.53+v*(5.35+2.2*v);
+  float r=2.01*(1.-v*v)*(.9+.1*cos(v*6.283));
+  return vec3(signum*r*cos(theta),signum*r*sin(theta)*1.18,signum*sin(v*6.28)*.41);
 }
 varying vec4 c;
 varying float kind;
@@ -61,11 +62,20 @@ void main(){
     float diskY=spiral.y+(rnd.y-.5)*(.106+.14*fan);
     p.y=p.y*lo*(1.-.68*m)+diskY*m+flight*(.43*lift+.13*(fan-.5));
   }
+  float settle=1.,shock=0.;
   if(intro<1.){
-    float gathering=smoothstep(.33+seed*.19,.84+.16*q.z,intro);
-    float lead=clamp(intro*2.35-seed*.47,0.,1.);
-    vec3 from=twin(lead,mod(member,2.)*2.-1.)+offset*(.31+seed*1.35);
-    p=mix(from,p,gathering)+(rnd-.5)*vec3(6.,8.,10.)*(4.*gathering*(1.-gathering));
+    float age=clamp((intro-.055)/.414,0.,1.);
+    float lead=max(0.,age-seed*.35*(1.-smoothstep(.70,1.,age)));
+    vec3 comet=twin(lead,mod(member,2.)*2.-1.)+offset*(.36+seed*1.94);
+    // A bright shell opens quickly. Each branch settles independently from its own arc.
+    float burst=clamp((intro-.468-.057*q.y)/.213,0.,1.);
+    shock=1.-(1.-burst)*(1.-burst)*(1.-burst);
+    settle=smoothstep(.598+.092*q.z,.84+.159*seed,intro);
+    vec3 direction=normalize(rnd-.5+vec3(.001));
+    float reach=(.62+2.44*q.x)*shock;
+    vec3 flightPos=comet+direction*reach*vec3(1.,1.24,.91);
+    flightPos.y-=.42*shock*shock;
+    p=mix(flightPos,p,settle);
   }
   vec4 v=modelViewMatrix*vec4(p,1.);
   float d=12./max(.1,-v.z);
@@ -92,9 +102,10 @@ void main(){
   if(mote)lit*=.235+.215*q.z;
   else if(kind<.5)lit*=.714;
   if(intro<1.){
-    float g=smoothstep(.33+seed*.19,.84+.16*q.z,intro);
-    color=mix(mod(member,2.)<.5?vec3(1.,.16,.15):vec3(1.,.75,.32),color,g);
-    lit*=mix(.018+.18*smoothstep(.33,.59,intro),1.,g);
+    vec3 coal=mod(member,2.)<.5?vec3(1.,.15,.073):vec3(1.,.72,.21);
+    color=mix(mix(coal,vec3(1.,.74,.36),shock*.58),color,settle);
+    float tail=(1.-seed)*.008*smoothstep(.056,.125,intro);
+    lit*=mix(mix(tail,.66,shock*shock),1.,settle);
   }
   if(kind<.5)size*=mix(1.,.86,m);
   if(kind>1.5)size*=.94+.43*tw;
